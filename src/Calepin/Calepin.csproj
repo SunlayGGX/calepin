@@ -15,7 +15,7 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- WFO0003: DPI awareness comes from the manifest, this is a WPF app. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>Calepin</Product>
     <AssemblyTitle>Calepin text editor</AssemblyTitle>
     <Company>SunlayGGX</Company>
