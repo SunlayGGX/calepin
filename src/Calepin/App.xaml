@@ -1,0 +1,214 @@
+<Application x:Class="Calepin.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Calepin" ShutdownMode="OnMainWindowClose">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <!-- Slot 0 is the Fluent light or dark dictionary: Theme.Load swaps it. -->
+        <ResourceDictionary/>
+      </ResourceDictionary.MergedDictionaries>
+
+      <c:BoolToVisibility x:Key="Show"/>
+      <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+      <FontFamily x:Key="Ui">Segoe UI Variable Text, Segoe UI</FontFamily>
+
+      <!-- Flat square icon button, used in the title bar, the tab strip and the panels. -->
+      <Style x:Key="IconButton" TargetType="ButtonBase">
+        <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Width" Value="30"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Cursor" Value="Arrow"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ButtonBase">
+              <Border x:Name="B" CornerRadius="5" Background="{TemplateBinding Background}" BorderThickness="1" BorderBrush="Transparent">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="B" Property="Background" Value="{DynamicResource Hover}"/>
+                  <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                  <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                </Trigger>
+                <Trigger Property="ToggleButton.IsChecked" Value="True">
+                  <Setter TargetName="B" Property="Background" Value="{DynamicResource AccentSoft}"/>
+                  <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+
+      <!-- Same shape with a text label: find options (Aa, .*), status bar cells. -->
+      <Style x:Key="TextToggle" TargetType="ButtonBase" BasedOn="{StaticResource IconButton}">
+        <Setter Property="FontFamily" Value="{StaticResource Ui}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Width" Value="Auto"/>
+        <Setter Property="Padding" Value="8,0"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ButtonBase">
+              <Border x:Name="B" CornerRadius="5" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="B" Property="Background" Value="{DynamicResource Hover}"/>
+                  <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                  <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                </Trigger>
+                <Trigger Property="ToggleButton.IsChecked" Value="True">
+                  <Setter TargetName="B" Property="Background" Value="{DynamicResource AccentSoft}"/>
+                  <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+
+      <Style x:Key="CaptionButton" TargetType="Button">
+        <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
+        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="Width" Value="46"/>
+        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="Button">
+              <Border x:Name="B" Background="Transparent">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <MultiTrigger>
+                  <MultiTrigger.Conditions>
+                    <Condition Property="IsMouseOver" Value="True"/>
+                    <Condition Property="Tag" Value="close"/>
+                  </MultiTrigger.Conditions>
+                  <Setter TargetName="B" Property="Background" Value="#C42B1C"/>
+                  <Setter Property="Foreground" Value="White"/>
+                </MultiTrigger>
+                <MultiTrigger>
+                  <MultiTrigger.Conditions>
+                    <Condition Property="IsMouseOver" Value="True"/>
+                    <Condition Property="Tag" Value="{x:Null}"/>
+                  </MultiTrigger.Conditions>
+                  <Setter TargetName="B" Property="Background" Value="{DynamicResource Hover}"/>
+                </MultiTrigger>
+                <!-- The maximize button is hit-tested by Windows (snap layouts), so hover comes through Tag. -->
+                <Trigger Property="Tag" Value="hot"><Setter TargetName="B" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+
+      <Style x:Key="TabItemStyle" TargetType="ListBoxItem">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}"/>
+        <Setter Property="ToolTip" Value="{Binding Tip}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ListBoxItem">
+              <Grid Margin="0,4,2,0">
+                <Border x:Name="B" CornerRadius="7,7,0,0" Background="Transparent" BorderThickness="1,1,1,0" BorderBrush="Transparent"/>
+                <Border Height="3" VerticalAlignment="Top" Margin="8,0" CornerRadius="0,0,2,2" Background="{Binding ColorBrush}"/>
+                <DockPanel Margin="12,0,5,0" VerticalAlignment="Center">
+                  <TextBlock x:Name="Pin" DockPanel.Dock="Left" Text="&#xE840;" FontFamily="{StaticResource Icons}" FontSize="10" VerticalAlignment="Center" Margin="0,1,6,0"
+                             Visibility="{Binding Pinned, Converter={StaticResource Show}}"/>
+                  <TextBlock x:Name="Glyph" DockPanel.Dock="Left" Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" FontSize="10" VerticalAlignment="Center" Margin="0,1,6,0"/>
+                  <Grid DockPanel.Dock="Right" Width="22" Height="22" Margin="4,0,0,0">
+                    <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource Accent}" Visibility="{Binding Dirty, Converter={StaticResource Show}}"/>
+                    <Button x:Name="Close" Style="{StaticResource IconButton}" Content="&#xE711;" FontSize="9" Width="22" Height="22" Opacity="0" Focusable="False"
+                            AutomationProperties.Name="Close tab" Click="OnTabClose"/>
+                  </Grid>
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="12.5" MaxWidth="240" TextTrimming="CharacterEllipsis" Foreground="{TemplateBinding Foreground}"/>
+                </DockPanel>
+              </Grid>
+              <ControlTemplate.Triggers>
+                <DataTrigger Binding="{Binding Glyph}" Value=""><Setter TargetName="Glyph" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="B" Property="Background" Value="{DynamicResource Hover}"/>
+                  <Setter TargetName="Close" Property="Opacity" Value="1"/>
+                  <Setter TargetName="Dot" Property="Opacity" Value="0"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                  <Setter TargetName="B" Property="Background" Value="{DynamicResource Surface}"/>
+                  <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Border}"/>
+                  <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                </Trigger>
+                <MultiDataTrigger>
+                  <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/>
+                    <Condition Binding="{Binding Dirty}" Value="False"/>
+                  </MultiDataTrigger.Conditions>
+                  <Setter TargetName="Close" Property="Opacity" Value="1"/>
+                </MultiDataTrigger>
+                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+
+      <Style x:Key="TabStrip" TargetType="ListBox">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource TabItemStyle}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="SelectionMode" Value="Single"/>
+        <Setter Property="ItemsPanel">
+          <Setter.Value><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+          <Setter.Value><ControlTemplate TargetType="ListBox"><ItemsPresenter Margin="6,0,0,0"/></ControlTemplate></Setter.Value>
+        </Setter>
+      </Style>
+
+      <!-- Compact rows for the side panel, the search results and the command palette. -->
+      <Style x:Key="RowItem" TargetType="ListBoxItem">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Padding" Value="8,3"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ListBoxItem">
+              <Border x:Name="B" CornerRadius="5" Padding="{TemplateBinding Padding}" Background="Transparent"><ContentPresenter/></Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+                <Trigger Property="IsSelected" Value="True"><Setter TargetName="B" Property="Background" Value="{DynamicResource AccentSoft}"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+      <Style x:Key="Rows" TargetType="ListBox">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource RowItem}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ListBox">
+              <ScrollViewer Padding="4" Focusable="False" CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>

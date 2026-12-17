@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calepin: a text editor for text</title>
+<meta name="description" content="Calepin is a free Windows text editor with every plain-text feature of Notepad++ and none of the programming tools. Light and dark, with a command search.">
+<meta property="og:title" content="Calepin: a text editor for text">
+<meta property="og:description" content="Every plain-text feature of Notepad++, in a quieter window. Free, for Windows.">
+<meta property="og:image" content="https://sunlayggx.github.io/calepin/img/site-light.png">
+<link rel="icon" href="icon.png">
+<script>
+  // Before the first paint, so that a saved choice never flashes.
+  try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch {}
+</script>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #fff; --desk: #eef0f6; --text: #1c2236; --muted: #5c6580; --line: #d5d9e6; --ink: #2b50c8; --on-ink: #fff; --margin: #e79aa6; --rule: #e9edfa; --current: #f1f4fe;
+    --mono: "Cascadia Mono", "Cascadia Code", ui-monospace, Consolas, "SF Mono", Menlo, monospace;
+    --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --gutter: 5rem;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #1b1e27; --desk: #14161d; --text: #dce1ee; --muted: #929bb3; --line: #2f3443; --ink: #8aa8ff; --on-ink: #10131c; --margin: #8e4655; --rule: #21252f; --current: #232836;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --paper: #1b1e27; --desk: #14161d; --text: #dce1ee; --muted: #929bb3; --line: #2f3443; --ink: #8aa8ff; --on-ink: #10131c; --margin: #8e4655; --rule: #21252f; --current: #232836;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 4rem; }
+  body { margin: 0; background: var(--desk); color: var(--text); font: 1.0625rem/1.65 var(--sans); }
+  a { color: var(--ink); text-underline-offset: .2em; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
+
+  .bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 1.6rem; padding: .6rem clamp(1rem, 4vw, 2rem); background: var(--desk); border-bottom: 1px solid var(--line); font-size: .9375rem; }
+  .bar .name { display: flex; align-items: center; gap: .6rem; margin-right: auto; font: 600 1.05rem var(--mono); color: var(--text); text-decoration: none; }
+  .bar a:not(.name) { color: var(--muted); text-decoration: none; }
+  .bar a:not(.name):hover { color: var(--text); text-decoration: underline; }
+  .bar button { font: inherit; color: var(--text); background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: .25rem .8rem; cursor: pointer; }
+  .bar button:hover { border-color: var(--ink); }
+
+  /* The page is an open document: numbered lines, then the red margin of a school notebook. */
+  main { counter-reset: line; max-width: 78rem; margin: 0 auto; background: linear-gradient(to right, transparent calc(var(--gutter) - 1px), var(--margin) calc(var(--gutter) - 1px), var(--margin) var(--gutter), transparent var(--gutter)), var(--paper); border-inline: 1px solid var(--line); padding-bottom: 5rem; }
+  main > * { position: relative; margin: 0; padding: 0 clamp(1.25rem, 5vw, 4rem) 0 calc(var(--gutter) + clamp(1.25rem, 3vw, 2.5rem)); }
+  main > *::before { counter-increment: line; content: counter(line); position: absolute; left: 0; width: calc(var(--gutter) - 1.4rem); text-align: right; color: var(--muted); font-family: var(--mono); font-size: .875rem; font-weight: 400; letter-spacing: 0; line-height: 2; }
+  main > h1::before { line-height: clamp(2.3rem, 5.9vw, 4.3rem); } main > h2::before { line-height: clamp(1.75rem, 3.4vw, 2.3rem); } main > .get::before { line-height: 3.2rem; }
+
+  h1, h2 { font-family: var(--mono); font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
+  h1 { font-size: clamp(2.1rem, 5.4vw, 3.9rem); line-height: 1.1; padding-top: clamp(3rem, 8vw, 6rem) !important; }
+  main > h1::before { top: clamp(3rem, 8vw, 6rem); }
+  h2 { font-size: clamp(1.35rem, 2.6vw, 1.75rem); line-height: 1.3; margin-top: 5.5rem !important; }
+  h1 .caret { display: inline-block; width: .07em; height: .95em; margin-left: .06em; vertical-align: -.12em; background: var(--ink); animation: blink 1.06s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  p { max-width: 43rem; }
+  main > p { padding-top: .9rem; box-sizing: content-box; }
+  .lead { font-size: 1.25rem; line-height: 1.55; padding-top: 1.4rem !important; }
+
+  .get { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1.6rem; padding-top: 1.8rem; }
+  .button { display: inline-block; background: var(--ink); color: var(--on-ink); font-weight: 600; text-decoration: none; padding: .75rem 1.5rem; border-radius: 8px; }
+  .button:hover { filter: brightness(1.08); }
+  .get small { color: var(--muted); font-size: .9375rem; }
+
+  .shot { padding-top: 3rem; padding-right: clamp(1.25rem, 3vw, 2.5rem); }
+  .shot img { display: block; width: 100%; height: auto; border-radius: 11px; box-shadow: 0 0 0 1px var(--line), 0 24px 60px -24px rgb(10 20 60 / .35); }
+  .dark-only { display: none !important; }
+  :root[data-theme="dark"] .dark-only { display: block !important; } :root[data-theme="dark"] .light-only { display: none !important; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dark-only { display: block !important; } :root:not([data-theme="light"]) .light-only { display: none !important; } }
+
+  dl { padding-top: 1.2rem; }
+  dl > div { display: grid; grid-template-columns: 13rem 1fr; gap: 0 2rem; padding: .85rem 0; border-top: 1px solid var(--line); }
+  dl > div:last-child { border-bottom: 1px solid var(--line); }
+  dt { font-weight: 600; } dd { margin: 0; color: var(--muted); max-width: 44rem; }
+
+  .keys { padding-top: 1.2rem; overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 1rem; }
+  td { padding: .5rem 2.5rem .5rem 0; border-top: 1px solid var(--line); vertical-align: top; }
+  td:first-child { font-family: var(--mono); font-size: .9375rem; white-space: nowrap; }
+  code { font-family: var(--mono); font-size: .92em; background: var(--current); padding: .1em .35em; border-radius: 4px; overflow-wrap: anywhere; }
+  footer { max-width: 78rem; margin: 0 auto; padding: 2rem clamp(1.25rem, 5vw, 4rem) 4rem; color: var(--muted); font-size: .9375rem; }
+
+  @media (max-width: 46rem) {
+    :root { --gutter: 2.6rem; }
+    main > *::before { width: calc(var(--gutter) - .7rem); font-size: .75rem; }
+    .bar { gap: 1rem; } .bar .wide { display: none; }
+    dl > div { grid-template-columns: 1fr; } td { padding-right: 1rem; } td:first-child { white-space: normal; }
+    .shot { overflow-x: auto; } .shot img { width: 46rem; max-width: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .caret { animation: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <a class="name" href="#top"><img src="icon.png" width="24" height="24" alt="">Calepin</a>
+  <a class="wide" href="#text">Features</a>
+  <a class="wide" href="#keys">Shortcuts</a>
+  <a href="#download">Download</a>
+  <a href="https://github.com/SunlayGGX/calepin">GitHub</a>
+  <button type="button" id="theme">Dark</button>
+</header>
+
+<main id="top">
+  <h1>A text editor for text<span class="caret" aria-hidden="true"></span></h1>
+  <p class="lead">Calepin does to plain text everything Notepad++ does, in a quieter window. No languages, no macros, no plugins.</p>
+  <div class="get">
+    <a class="button" href="https://github.com/SunlayGGX/calepin/releases/download/v0.1.0/Calepin-0.1.0-setup.exe">Download for Windows</a>
+    <small>Version 0.1.0, free, 49 MB. Windows 10 or 11, 64-bit.</small>
+  </div>
+  <div class="shot">
+    <img class="light-only" src="img/site-light.png" width="1143" height="650" alt="Calepin with a list of market stands. A rectangle of text is selected down one column, across eight lines.">
+    <img class="dark-only" src="img/site-dark.png" width="1143" height="650" alt="The same document in dark mode.">
+  </div>
+
+  <h2 id="text">What it does to your text</h2>
+  <dl>
+    <div><dt>Columns and carets</dt><dd>Select a rectangle with Alt and the mouse, or put a caret on every match, then type once for all of them. The column editor fills a column with text or numbers.</dd></div>
+    <div><dt>Lines</dt><dd>Duplicate, move, join, split and swap them. Remove duplicates and empty lines. Sort by alphabet, length, integer or decimal, on the whole line or on one column.</dd></div>
+    <div><dt>Case and blanks</dt><dd>Upper, lower, proper, sentence, inverted and random case. Trim spaces, convert tabs, turn line ends into spaces.</dd></div>
+    <div><dt>Find and replace</dt><dd>Counts matches as you type. Regular expressions, escapes such as <code>\n</code>, one selection, all open files, or a whole folder.</dd></div>
+    <div><dt>Marks</dt><dd>Five colors for the words you follow, bookmarks you can cut, copy or keep, hidden lines, and a bar beside every line you changed.</dd></div>
+    <div><dt>Completion</dt><dd>Suggests the words already in your document, completes file paths, and closes the pairs you choose.</dd></div>
+    <div><dt>Encodings</dt><dd>UTF-8, UTF-16, ANSI and 47 character sets, read and written without losing a byte. If a character would be lost, Calepin says so before saving.</dd></div>
+    <div><dt>Views</dt><dd>Two documents side by side, or one document twice. Document map, folder panel, full screen, sticky note, and live view of a growing log.</dd></div>
+  </dl>
+
+  <h2>Type what you want to do</h2>
+  <p>Press F1 and type a few letters. Every command is there, with its menu and its shortcut, so there is nothing to memorize.</p>
+  <div class="shot">
+    <img class="light-only" src="img/palette-light.png" width="1143" height="650" loading="lazy" alt="Command search: typing the word lines lists split lines, join lines, remove duplicate lines and more.">
+    <img class="dark-only" src="img/palette-dark.png" width="1143" height="650" loading="lazy" alt="Command search in dark mode.">
+  </div>
+
+  <h2>Search a folder</h2>
+  <p>Results stay under your text. F4 goes from one to the next.</p>
+  <div class="shot">
+    <img class="light-only" src="img/files-light.png" width="1143" height="650" loading="lazy" alt="Find in files: nine matches of a regular expression in two files, listed under the document.">
+    <img class="dark-only" src="img/files-dark.png" width="1143" height="650" loading="lazy" alt="Find in files in dark mode.">
+  </div>
+
+  <h2 id="keys">Your fingers already know it</h2>
+  <p>The shortcuts are those of Notepad++. You can change every one of them in Preferences.</p>
+  <div class="keys"><table>
+    <tr><td>Ctrl+D</td><td>Duplicate the line or the selection</td></tr>
+    <tr><td>Ctrl+Shift+Up / Down</td><td>Move lines</td></tr>
+    <tr><td>Alt+Shift+Arrows</td><td>Select a column</td></tr>
+    <tr><td>Alt+C</td><td>Column editor</td></tr>
+    <tr><td>Alt+J</td><td>Add the next match to the selection</td></tr>
+    <tr><td>Ctrl+F2, F2</td><td>Set a bookmark, go to the next one</td></tr>
+    <tr><td>Ctrl+Shift+F</td><td>Find in files</td></tr>
+    <tr><td>Ctrl+Space</td><td>Complete the word</td></tr>
+  </table></div>
+
+  <h2>Close it without saving</h2>
+  <p>Unsaved text is backed up every seven seconds. Close Calepin, restart Windows or lose power: your tabs come back, with the text you never saved.</p>
+  <p>It also notices when another program changes an open file, and can save to protected folders after asking Windows for permission.</p>
+
+  <h2>Left out on purpose</h2>
+  <p>Syntax highlighting, code folding, function lists, macros, the Run menu and plugins. If you write code, keep <a href="https://notepad-plus-plus.org/">Notepad++</a>: it is excellent at that.</p>
+
+  <h2 id="download">Install it</h2>
+  <div class="get">
+    <a class="button" href="https://github.com/SunlayGGX/calepin/releases/download/v0.1.0/Calepin-0.1.0-setup.exe">Download for Windows</a>
+    <small>Calepin-0.1.0-setup.exe, 49 MB</small>
+  </div>
+  <p>The installer asks for a folder, shortcuts, the right-click menu and text file types, for all users or only for you. Windows Settings removes it like any other app.</p>
+  <p>The installer is not signed yet, so Windows may show "Windows protected your PC". Choose More info, then Run anyway. The <a href="https://github.com/SunlayGGX/calepin/releases/latest">release page</a> lists the SHA-256 of the file if you want to check it first.</p>
+  <p>Every 15 days Calepin asks GitHub whether a new version exists. It installs nothing without your click, checks the download before running it, and sends nothing about you or your files. You can turn this off.</p>
+</main>
+
+<footer>
+  Free software under the <a href="https://github.com/SunlayGGX/calepin/blob/main/LICENSE">MIT License</a>. Built on <a href="https://www.scintilla.org/">Scintilla</a> by Neil Hodgson, the editing engine Notepad++ uses. Calepin is an independent project, not affiliated with Notepad++. <i lang="fr">Calepin</i> is French for notebook.
+</footer>
+
+<script>
+  const root = document.documentElement, button = document.getElementById("theme");
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  const isDark = () => (root.dataset.theme || (system.matches ? "dark" : "light")) === "dark";
+  const label = () => { button.textContent = isDark() ? "Light" : "Dark"; button.setAttribute("aria-label", `Switch to ${isDark() ? "light" : "dark"} mode`); };
+  button.addEventListener("click", () => { root.dataset.theme = isDark() ? "light" : "dark"; try { localStorage.setItem("theme", root.dataset.theme); } catch {} label(); });
+  system.addEventListener("change", label);
+  label();
+</script>
+</body>
+</html>
