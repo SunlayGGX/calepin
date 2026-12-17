@@ -495,7 +495,8 @@ public partial class MainWindow : Window
                 if (WindowState == WindowState.Normal && !_fullScreen && p.Y < 6) return p.X < 12 ? 13 : p.X > Root.ActualWidth - 12 ? 14 : 12; // top edge and corners
                 if (_postIt && p.Y < 16) return 2;
                 if (!TitleBar.IsVisible || p.Y > TitleBar.ActualHeight) return 1;
-                for (var o = TitleBar.InputHitTest(Root.TranslatePoint(p, TitleBar)) as DependencyObject; o != null && o != TitleBar; o = VisualTreeHelper.GetParent(o))
+                // A menu header showing its access key underline hits a Run, which is not a Visual: its parent is a logical one.
+                for (var o = TitleBar.InputHitTest(Root.TranslatePoint(p, TitleBar)) as DependencyObject; o != null && o != TitleBar; o = o is Visual ? VisualTreeHelper.GetParent(o) : LogicalTreeHelper.GetParent(o))
                 {
                     // Windows 11 shows its snap layouts over a button that answers HTMAXBUTTON.
                     if (o == MaxButton) { MaxButton.Tag = "hot"; return 9; }
