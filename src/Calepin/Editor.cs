@@ -8,7 +8,7 @@ public sealed unsafe class Editor : IDisposable
 {
     public const int MarkBookmark = 1, MarkHidden = 2;
     public const int IndSmart = 8, IndFind = 9, IndUrl = 10, IndStyle1 = 11; // 11..15 = the five token styles
-    const int MarginNumbers = 0, MarginMarks = 1, MarginChanges = 2, MarginLine = 3;
+    const int MarginNumbers = 0, MarginMarks = 1, MarginChanges = 2, MarginFold = 3, MarginLine = 4;
 
     static readonly Dictionary<nint, Editor> Map = [];
     static readonly nint Library = LoadLibrary(Path.Combine(AppContext.BaseDirectory, "Scintilla.dll"));
@@ -65,6 +65,11 @@ public sealed unsafe class Editor : IDisposable
     public int Send(int msg, nint w, string s)
     {
         fixed (byte* p = Encoding.UTF8.GetBytes(s + "\0")) return (int)_call(_self, (uint)msg, w, (nint)p);
+    }
+
+    public void SetProperty(string name, string value)
+    {
+        fixed (byte* n = Encoding.UTF8.GetBytes(name + "\0")) Send(SCI_SETPROPERTY, (nint)n, value);
     }
 
     public int Length => Send(SCI_GETLENGTH);
@@ -247,6 +252,7 @@ public sealed unsafe class Editor : IDisposable
         Send(SCI_STYLESETFORE, STYLE_DEFAULT, Theme.Sci(t.Text));
         Send(SCI_STYLESETBACK, STYLE_DEFAULT, Theme.Sci(t.Surface));
         Send(SCI_STYLECLEARALL);
+        Languages.Style(this, Doc.Language);
         Send(SCI_STYLESETFORE, STYLE_LINENUMBER, Theme.Sci(t.Muted));
         Send(SCI_STYLESETBACK, STYLE_LINENUMBER, Theme.Sci(t.Surface));
         Send(SCI_STYLESETFORE, STYLE_BRACELIGHT, Theme.Sci(t.Accent));
@@ -289,6 +295,7 @@ public sealed unsafe class Editor : IDisposable
         Send(SCI_SETMARGINBACKN, MarginMarks, Theme.Sci(t.Surface));
         Send(SCI_SETMARGINBACKN, MarginChanges, Theme.Sci(t.Surface));
         Send(SCI_SETMARGINBACKN, MarginLine, Theme.Sci(t.Margin));
+        Folding(s.Folding && Doc.Language != null, t);
         Send(SCI_SETMARGINLEFT, 0, 8);
         Send(SCI_SETMARGINRIGHT, 0, 4);
 
@@ -350,6 +357,76 @@ public sealed unsafe class Editor : IDisposable
 
         AllowDarkModeForWindow(Hwnd, t.Dark);
         SetWindowTheme(Hwnd, t.Dark ? "DarkMode_Explorer" : "Explorer", null);
+    }
+
+    void Folding(bool on, Theme t)
+    {
+        Send(SCI_SETMARGINTYPEN, MarginFold, SC_MARGIN_SYMBOL);
+        Send(SCI_SETMARGINMASKN, MarginFold, SC_MASK_FOLDERS);
+        Send(SCI_SETMARGINSENSITIVEN, MarginFold, 1);
+        Send(SCI_SETMARGINWIDTHN, MarginFold, on ? 14 : 0);
+        Send(SCI_SETFOLDMARGINCOLOUR, 1, Theme.Sci(t.Surface));
+        Send(SCI_SETFOLDMARGINHICOLOUR, 1, Theme.Sci(t.Surface));
+        foreach (var (mark, symbol) in new[] { (SC_MARKNUM_FOLDEROPEN, SC_MARK_BOXMINUS), (SC_MARKNUM_FOLDER, SC_MARK_BOXPLUS), (SC_MARKNUM_FOLDERSUB, SC_MARK_VLINE),
+            (SC_MARKNUM_FOLDERTAIL, SC_MARK_LCORNER), (SC_MARKNUM_FOLDEREND, SC_MARK_BOXPLUSCONNECTED), (SC_MARKNUM_FOLDEROPENMID, SC_MARK_BOXMINUSCONNECTED), (SC_MARKNUM_FOLDERMIDTAIL, SC_MARK_TCORNER) })
+        {
+            Send(SCI_MARKERDEFINE, mark, symbol);
+            Send(SCI_MARKERSETFORE, mark, Theme.Sci(t.Surface));
+            Send(SCI_MARKERSETBACK, mark, Theme.Sci(t.Whitespace));
+            Send(SCI_MARKERSETBACKSELECTED, mark, Theme.Sci(t.Accent));
+        }
+        Send(SCI_MARKERENABLEHIGHLIGHT, on ? 1 : 0); // the block around the caret in the accent color
+        Send(SCI_SETAUTOMATICFOLD, SC_AUTOMATICFOLD_SHOW | SC_AUTOMATICFOLD_CLICK | SC_AUTOMATICFOLD_CHANGE);
+        Send(SCI_SETFOLDFLAGS, SC_FOLDFLAG_LINEAFTER_CONTRACTED);
+        Send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_FOLD_LINE, Theme.Sci(t.Whitespace, 255));
+        Send(SCI_FOLDDISPLAYTEXTSETSTYLE, SC_FOLDDISPLAYTEXT_BOXED);
+        Send(SCI_SETDEFAULTFOLDDISPLAYTEXT, 0, "\u2026");
+        Send(SCI_STYLESETFORE, STYLE_FOLDDISPLAYTEXT, Theme.Sci(t.Muted));
+        if (!on) Unfold(); // nothing may stay hidden behind a margin that is gone
+    }
+
+    /// <summary>Opens the folded blocks only: lines hidden with View > Hide lines stay hidden.</summary>
+    public void Unfold()
+    {
+        for (int l = Send(SCI_CONTRACTEDFOLDNEXT, 0); l >= 0; l = Send(SCI_CONTRACTEDFOLDNEXT, l + 1)) Send(SCI_FOLDLINE, l, SC_FOLDACTION_EXPAND);
+    }
+
+    /// <summary>Folds or unfolds the blocks at one depth (0 = outermost).</summary>
+    public void FoldLevel(int level, bool contract)
+    {
+        Send(SCI_COLOURISE, 0, -1); // fold levels exist only where the text was styled
+        for (int line = 0, n = LineCount; line < n; line++)
+        {
+            int lv = Send(SCI_GETFOLDLEVEL, line);
+            if ((lv & SC_FOLDLEVELHEADERFLAG) != 0 && (lv & SC_FOLDLEVELNUMBERMASK) - SC_FOLDLEVELBASE == level)
+                Send(SCI_FOLDLINE, line, contract ? SC_FOLDACTION_CONTRACT : SC_FOLDACTION_EXPAND);
+        }
+        KeepCaretVisible();
+    }
+
+    public void FoldAll(bool contract)
+    {
+        if (contract) Send(SCI_FOLDALL, SC_FOLDACTION_CONTRACT);
+        else { Send(SCI_COLOURISE, 0, -1); Unfold(); }
+        KeepCaretVisible();
+    }
+
+    /// <summary>The block the caret is in.</summary>
+    public void FoldCurrent(bool contract)
+    {
+        int line = CaretLine;
+        if ((Send(SCI_GETFOLDLEVEL, line) & SC_FOLDLEVELHEADERFLAG) == 0 || contract && Send(SCI_GETFOLDEXPANDED, line) == 0) line = Send(SCI_GETFOLDPARENT, line);
+        if (line < 0) return;
+        Send(SCI_FOLDLINE, line, contract ? SC_FOLDACTION_CONTRACT : SC_FOLDACTION_EXPAND);
+        KeepCaretVisible();
+    }
+
+    /// <summary>A caret inside a folded block would type into hidden text: it goes to the end of the block's first line.</summary>
+    void KeepCaretVisible()
+    {
+        int line = CaretLine, start = line;
+        while (line > 0 && Send(SCI_GETLINEVISIBLE, line) == 0) line = Send(SCI_GETFOLDPARENT, line) is var p and >= 0 && p < line ? p : line - 1;
+        if (line != start) Send(SCI_GOTOPOS, LineEnd(line));
     }
 
     int _digits;

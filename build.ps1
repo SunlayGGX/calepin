@@ -8,7 +8,7 @@ $root = $PSScriptRoot
 if (-not $Version) { $Version = ([xml](Get-Content "$root\src\Calepin\Calepin.csproj")).Project.PropertyGroup[0].Version }
 Write-Host "Calepin $Version" -ForegroundColor Cyan
 
-if (-not (Test-Path "$root\native\bin\Scintilla.dll")) { & "$root\native\build-scintilla.ps1" }
+if (-not (Test-Path "$root\native\bin\Lexilla.dll")) { & "$root\native\build-scintilla.ps1" }
 
 if ($Test) {
     dotnet build "$root\tests" -c Debug -v q -nologo -o "$root\build\tests"

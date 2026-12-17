@@ -1,7 +1,7 @@
 # Calepin
 
-A text editor for text. Calepin has the plain-text features of Notepad++ in a modern window, light or dark, without the
-programming tools: no languages, no macros, no Run menu, no plugins.
+A text editor for text. Calepin has the text features of Notepad++ in a modern window, light or dark: colors and folding
+for about 50 languages, JSON tools, and none of the rest of the programming tools: no macros, no Run menu, no plugins.
 
 **[Website](https://sunlayggx.github.io/calepin/)** · **[Download the installer](https://github.com/SunlayGGX/calepin/releases/latest)** (Windows 10 or 11, 64-bit)
 
@@ -11,6 +11,8 @@ programming tools: no languages, no macros, no Run menu, no plugins.
 
 - **Editing**: column mode, several carets, column editor, line operations, sorting, case, blanks, line endings, paste special,
   auto-completion of words and paths, automatic pairs, change history, undo across saves.
+- **Languages**: colors and folding for about 50 languages and file types (JSON, XML, HTML, Markdown, C#, Python, PowerShell...),
+  chosen from the file name or from the Language menu. JSON: format, compact, and a check that lists every problem.
 - **Search**: find, replace, mark, regular expressions, find and replace in files, bookmarks, five token styles, characters in a range.
 - **Files**: tabs, two views, sessions, unsaved text kept between runs, over 50 encodings, reload on change, log monitoring, saving as
   administrator, printing.
@@ -25,6 +27,7 @@ Default shortcuts are those of Notepad++.
 - Regular expressions use the .NET engine instead of Boost. `\R`, `\h`, `\K`, `\1`, `$1`, `\U \L \E \u \l` work the same;
   possessive quantifiers (`a++`) and conditional replacements (`(?1...)`) do not.
 - Files of 2 GB and more are not opened.
+- Colors come from one palette for all languages, light and dark. There is no style editor and no user-defined language.
 - The interface is in English only. The installer also speaks French.
 - "Edit with Calepin" is under "Show more options" in the Windows 11 right-click menu.
 
@@ -61,11 +64,12 @@ Needs the .NET 10 SDK, Visual Studio with the C++ x64 tools (to compile Scintill
 |---|---|
 | `src/Calepin/TextOps.cs`, `Search.cs`, `TextFormat.cs` | text logic without any interface |
 | `src/Calepin/Editor.cs` | the Scintilla window and its WPF host |
+| `src/Calepin/Languages.cs`, `JsonTool.cs` | languages for Lexilla, JSON format and check |
 | `src/Calepin/MainWindow.*.cs` | files, editing, search, views, command table |
 | `tests/Program.cs` | self-test: the logic, then the real commands on a hidden window |
 | `installer/`, `docs/` | Inno Setup script, website |
 
 ## License
 
-[MIT](LICENSE). Built on [Scintilla](https://www.scintilla.org/) by Neil Hodgson, under its own
+[MIT](LICENSE). Built on [Scintilla and Lexilla](https://www.scintilla.org/) by Neil Hodgson, under their own
 [license](https://www.scintilla.org/License.txt). Calepin is an independent project, not affiliated with Notepad++.

@@ -20,6 +20,10 @@ public sealed class Document : INotifyPropertyChanged
     public string? Path { get; private set; }
     public string Name { get; private set; }
     public TextFormat Format = TextFormat.Utf8;
+    /// <summary>Colors and folding; null for plain text.</summary>
+    public Language? Language;
+    /// <summary>Picked in the Language menu: kept when the file gets another name.</summary>
+    public bool LanguageChosen;
     public bool Lossy, LargeFile, FileReadOnly, UserReadOnly;
     public DateTime DiskTime;
     public long DiskSize;

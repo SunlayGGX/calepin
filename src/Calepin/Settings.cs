@@ -11,7 +11,7 @@ public sealed class Settings
     public string FontFamily = "Cascadia Mono";
     public double FontSize = 11;
     public int Zoom, LineSpacing = 2, CaretWidth = 2, CaretBlink = 530;
-    public bool HighlightLine = true, LineNumbers = true, BookmarkMargin = true, ChangeMargin = true, StatusBar = true, RedMargin = true;
+    public bool HighlightLine = true, LineNumbers = true, BookmarkMargin = true, ChangeMargin = true, StatusBar = true, RedMargin = true, Folding = true;
     public string EdgeColumns = "";
 
     // View state kept between runs
@@ -119,7 +119,7 @@ public sealed class Settings
 
 public sealed class SessionDoc
 {
-    public string? Path, Backup, Title, Format;
+    public string? Path, Backup, Title, Format, Language;
     public int Eol, Caret, Anchor, FirstLine, Color, View;
     public bool Pinned, ReadOnly, Monitoring, Active, Clone;
     public int[]? Bookmarks;

@@ -28,6 +28,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\native\bin\Scintilla.dll" Link="Scintilla.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\native\bin\Lexilla.dll" Link="Lexilla.dll" CopyToOutputDirectory="PreserveNewest" />
     <Resource Include="calepin.ico" />
     <InternalsVisibleTo Include="Calepin.Tests" />
     <!-- The Fluent theme would put Mica behind the window, and it shows through the native editor windows. -->

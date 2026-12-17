@@ -121,6 +121,7 @@ public sealed class SettingsWindow : Dialog
         Switch("Line numbers", nameof(S.LineNumbers));
         Switch("Bookmarks", nameof(S.BookmarkMargin), "Click in this margin to set or clear one");
         Switch("Change history", nameof(S.ChangeMargin), "Orange: not saved yet. Green: saved");
+        Switch("Folding", nameof(S.Folding), "Click + and \u2212 to hide and show blocks of code");
         Switch("Red margin line", nameof(S.RedMargin), "As in a school notebook");
         String("Vertical edges", nameof(S.EdgeColumns), "Columns, e.g. 80 120. Split lines uses the first one", 160);
         Head("Window");
@@ -180,7 +181,7 @@ public sealed class SettingsWindow : Dialog
         Switch("Open dialog starts in the folder of the current file", nameof(S.OpenInFileFolder));
         Switch("Each start opens a new window", nameof(S.NewInstance), "Extra windows are outside the session");
         Number("Recent files", nameof(S.MaxRecent), 0, 50);
-        Number("Large file from", nameof(S.LargeFileMB), 1, 2000, "Megabytes. Above it, wrapping, completion and highlights are off");
+        Number("Large file from", nameof(S.LargeFileMB), 1, 2000, "Megabytes. Above it, wrapping, completion, colors and highlights are off");
     }
 
     void SearchPage()

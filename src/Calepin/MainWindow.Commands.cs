@@ -282,6 +282,17 @@ public partial class MainWindow
         C("Scroll together vertically", "", () => ToggleSync(true), () => _syncV);
         C("Scroll together horizontally", "", () => ToggleSync(false), () => _syncH);
         menu = "View";
+        menu = "View/Folding";
+        bool Folds() => Doc!.Language != null && S.Folding;
+        C("Fold all", "Alt+0", () => E.FoldAll(true), enabled: Folds);
+        C("Unfold all", "Alt+Shift+0", () => E.FoldAll(false), enabled: Folds);
+        C("Fold current block", "Ctrl+Alt+F", () => E.FoldCurrent(true), enabled: Folds);
+        C("Unfold current block", "Ctrl+Alt+Shift+F", () => E.FoldCurrent(false), enabled: Folds);
+        menu = "View/Folding/Fold level";
+        for (int i = 0; i < 8; i++) { int n = i; C($"Level {i + 1}", $"Alt+{i + 1}", () => E.FoldLevel(n, true), enabled: Folds); }
+        menu = "View/Folding/Unfold level";
+        for (int i = 0; i < 8; i++) { int n = i; C($"Level {i + 1}", $"Alt+Shift+{i + 1}", () => E.FoldLevel(n, false), enabled: Folds); }
+        menu = "View";
         C("_Hide lines", "Alt+H", HideLines);
         C("Show hidden lines", "", ShowAllHidden);
         C("Text direction right to left", "Ctrl+Alt+R", () => SetRtl(true), () => IsRtl);
@@ -309,7 +320,17 @@ public partial class MainWindow
             }
         }
 
+        // ---- Language
+        menu = "Language";
+        C("Normal text", "", () => PickLanguage(null), () => Doc!.Language == null);
+        Sep();
+        foreach (var l in Languages.All) { menu = "Language/" + char.ToUpperInvariant(l.Name[0]); C(l.Name, "", () => PickLanguage(l), () => Doc!.Language == l); }
+
         // ---- Tools
+        menu = "Tools/JSON";
+        T("Format", "Ctrl+Alt+Shift+M", () => RewriteJson(true));
+        T("Compact", "Ctrl+Alt+Shift+C", () => RewriteJson(false));
+        C("Check", "Ctrl+Alt+Shift+J", CheckJson);
         menu = "Tools";
         C("_Checksums...", "", () => new HashDialog(this, E.SelectedText).ShowDialog());
         menu = "Tools/Copy checksum of selection";

@@ -311,7 +311,7 @@ public partial class MainWindow : Window
     void BuildMenus()
     {
         ReadableShortcuts(MenuBar);
-        foreach (var name in new[] { "_File", "_Edit", "_Search", "_View", "En_coding", "_Tools", "_Window", "_Help" })
+        foreach (var name in new[] { "_File", "_Edit", "_Search", "_View", "En_coding", "_Language", "_Tools", "_Window", "_Help" })
         {
             var top = new MenuItem { Header = name, Padding = new(-2, -8, -2, -8) }; // the Fluent template adds 14 around it
             top.Items.Add(new MenuItem()); // filled at first opening: 250 items would slow the start
@@ -411,7 +411,7 @@ public partial class MainWindow : Window
 
     // ---- Status bar ------------------------------------------------------------------------------------------
 
-    Button _cellPos = null!, _cellEol = null!, _cellFormat = null!, _cellMode = null!, _cellZoom = null!, _cellUpdate = null!;
+    Button _cellLanguage = null!, _cellPos = null!, _cellEol = null!, _cellFormat = null!, _cellMode = null!, _cellZoom = null!, _cellUpdate = null!;
 
     void BuildStatus()
     {
@@ -426,6 +426,7 @@ public partial class MainWindow : Window
         _cellUpdate = Cell("Install the new version", () => _ = CheckForUpdate(quiet: false));
         _cellUpdate.Visibility = Visibility.Collapsed;
         _cellUpdate.SetResourceReference(ForegroundProperty, "Accent");
+        _cellLanguage = Cell("Language", () => Popup(["Language/Normal text", "-", .. Languages.All.Select(l => $"Language/{char.ToUpperInvariant(l.Name[0])}/").Distinct()]));
         _cellPos = Cell("Go to line", () => Run(Find("Search/Go to...")));
         _cellEol = Cell("Line endings", () => Popup("Edit/Line endings/Windows (CR LF)", "Edit/Line endings/Unix (LF)", "Edit/Line endings/Macintosh (CR)"));
         _cellFormat = Cell("Encoding", () => Popup("Encoding/Reopen as/", "Encoding/Convert to/"));
@@ -449,6 +450,7 @@ public partial class MainWindow : Window
         _cellPos.Content = $"Ln {line + 1:N0}, Col {e.Send(SCI_GETCOLUMN, pos) + 1:N0}{sel}";
         _cellEol.Content = e.Send(SCI_GETEOLMODE) switch { SC_EOL_CRLF => "Windows (CR LF)", SC_EOL_CR => "Macintosh (CR)", _ => "Unix (LF)" };
         _cellFormat.Content = Doc.Format.Name;
+        _cellLanguage.Content = Doc.Language?.Name ?? "Normal text";
         _cellMode.Content = e.Send(SCI_GETOVERTYPE) != 0 ? "OVR" : "INS";
         _cellZoom.Content = $"{Math.Max(10, Math.Round((S.FontSize + S.Zoom) / S.FontSize * 100))}%";
         _cellZoom.Visibility = S.Zoom == 0 ? Visibility.Collapsed : Visibility.Visible;

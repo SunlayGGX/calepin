@@ -132,8 +132,9 @@ public partial class MainWindow
     void Fill(Document d, int pane, byte[] utf8, int? eol)
     {
         d.LargeFile = utf8.Length > (long)S.LargeFileMB << 20;
+        if (!d.LanguageChosen) d.Language = d.LargeFile ? null : Languages.Detect(d.Path ?? d.Name, utf8);
         var e = d.Loaded ? d.Editor : CreateEditor(d, pane);
-        if (d.LargeFile) e.Apply(S, true);
+        SetLanguage(d, d.Language, d.LanguageChosen);
         e.ReadOnly = false;
         e.Send(SCI_SETCHANGEHISTORY, SC_CHANGE_HISTORY_DISABLED);
         e.Send(SCI_SETUNDOCOLLECTION, 0);
@@ -225,6 +226,7 @@ public partial class MainWindow
         if (copy) return true;
         d.SetPath(path);
         d.UserReadOnly = false;
+        Redetect(d);
         Settings.Remember(S.Recent, path, S.MaxRecent);
         S.Save();
         return Saved(d);
@@ -314,9 +316,9 @@ public partial class MainWindow
             n.Trim().Length == 0 ? "Type a name." : n.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ? "A file name cannot contain \\ / : * ? \" < > |"
             : d.Path != null && !n.Equals(d.Name, StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(Path.GetDirectoryName(d.Path)!, n)) ? "A file with this name already exists." : null);
         if (name == null || name == d.Name) return;
-        if (d.Path == null) { d.SetName(name.Trim()); ActiveEditorChanged(); return; }
+        if (d.Path == null) { d.SetName(name.Trim()); Redetect(d); ActiveEditorChanged(); return; }
         var to = Path.Combine(Path.GetDirectoryName(d.Path)!, name.Trim());
-        try { File.Move(d.Path, to); d.SetPath(to); NoteDiskState(d); ActiveEditorChanged(); }
+        try { File.Move(d.Path, to); d.SetPath(to); NoteDiskState(d); Redetect(d); ActiveEditorChanged(); }
         catch (Exception e) when (Files.IsFileError(e)) { Dialog.Tell(this, "Could not rename", e.Message); }
     }
 
@@ -531,7 +533,7 @@ public partial class MainWindow
                 {
                     Path = d.Path, Title = d.Path == null ? d.Name : null, Backup = d.Dirty ? d.Backup : null, Format = d.Format.Name, Eol = e.Send(SCI_GETEOLMODE), DiskTime = d.DiskTime,
                     Caret = e.Caret, Anchor = e.Anchor, FirstLine = e.Send(SCI_GETFIRSTVISIBLELINE), Color = d.ColorIndex, View = p.Index, Pinned = d.Pinned, ReadOnly = d.UserReadOnly,
-                    Monitoring = d.Monitoring, Active = p.Active == d, Clone = p.Index == 1 && PaneList[0].Docs.Contains(d), Bookmarks = e.MarkedLines(Editor.MarkBookmark).ToArray() is { Length: > 0 } b ? b : null,
+                    Monitoring = d.Monitoring, Active = p.Active == d, Language = d.LanguageChosen ? d.Language?.Name ?? "Normal text" : null, Clone = p.Index == 1 && PaneList[0].Docs.Contains(d), Bookmarks = e.MarkedLines(Editor.MarkBookmark).ToArray() is { Length: > 0 } b ? b : null,
                 });
             }
         return s;
@@ -551,7 +553,7 @@ public partial class MainWindow
             var d = x.Clone ? PaneList[0].Docs.FirstOrDefault(o => o.Path == x.Path && (x.Path != null || o.Name == x.Title)) : null;
             if (d == null)
             {
-                d = new Document(x.Path, x.Title) { Pending = x, Backup = x.Backup, Pinned = x.Pinned, ColorIndex = x.Color, UserReadOnly = x.ReadOnly };
+                d = new Document(x.Path, x.Title) { Pending = x, Backup = x.Backup, Pinned = x.Pinned, ColorIndex = x.Color, UserReadOnly = x.ReadOnly, Language = Languages.Find(x.Language), LanguageChosen = x.Language != null };
                 d.Dirty = x.Backup != null;
             }
             p.Docs.Add(d);

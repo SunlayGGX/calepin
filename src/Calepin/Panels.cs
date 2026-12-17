@@ -328,7 +328,7 @@ public sealed class MapPanel : HwndHost
     {
         if (_map == null) return;
         _map.Apply(Settings.Current, true);
-        for (int i = 0; i < 4; i++) _map.Send(SCI_SETMARGINWIDTHN, i, 0);
+        for (int i = 0; i < 5; i++) _map.Send(SCI_SETMARGINWIDTHN, i, 0);
         _map.Send(SCI_SETZOOM, -20);
         _map.Send(SCI_SETEXTRAASCENT, 0);
         _map.Send(SCI_SETEXTRADESCENT, 0);

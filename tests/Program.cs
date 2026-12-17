@@ -38,6 +38,8 @@ static class Program
             FilesOnDisk(temp);
             UpdateFeed();
             Keys();
+            Json();
+            LanguageTable();
             Window(temp, args.Contains("--clipboard"));
         }
         finally { try { Directory.Delete(temp, true); } catch (IOException) { } }
@@ -200,6 +202,49 @@ static class Program
     static Editor E => W.E;
     static string Doc => E.Text;
     static bool _trace = Environment.GetCommandLineArgs().Contains("--trace");
+    static void Json()
+    {
+        string F(string s) => JsonTool.Format(s, "  ", "\n");
+        Eq(F("{\"a\":[1,2,{}],\"b\":{\"c\":null},\"d\":[]}"), "{\n  \"a\": [\n    1,\n    2,\n    {}\n  ],\n  \"b\": {\n    \"c\": null\n  },\n  \"d\": []\n}", "format");
+        Eq(F(F("{\"a\":[1,{\"b\":2}]}")), F("{\"a\":[1,{\"b\":2}]}"), "format twice changes nothing");
+        Eq(F("{\"s\":\"a, b: {c}\\\" ]\",\"u\":\"\\u00e9\"}"), "{\n  \"s\": \"a, b: {c}\\\" ]\",\n  \"u\": \"\\u00e9\"\n}", "strings stay as they are");
+        Eq(F("{\"a\": 1, // one\n\"b\": 2 /* two */}"), "{\n  \"a\": 1, // one\n  \"b\": 2 /* two */\n}", "comments stay at the end of their line");
+        Eq(F("// head\n{\"a\":1}"), "// head\n{\n  \"a\": 1\n}", "comment on its own line");
+        Eq(F("{\"a\":1}\n{\"b\":2}"), "{\n  \"a\": 1\n}\n{\n  \"b\": 2\n}", "JSON Lines keep one value per line");
+        Eq(F("{\"a\":\"open"), "{\n  \"a\": \"open", "broken JSON is formatted as far as it goes");
+        Eq(JsonTool.Compact("{\n  \"a\": [ 1, 2 ],\n  \"b\" : \"x y\"\n}", "\n"), "{\"a\":[1,2],\"b\":\"x y\"}", "compact");
+        Eq(JsonTool.Compact("{\"a\": 1, // c\n\"b\": 2}", "\n"), "{\"a\":1, // c\n\"b\":2}", "compact keeps the line end of a // comment");
+
+        string C(string s) => string.Join(" | ", JsonTool.Check(s).Select(i => $"{i.Index}:{i.Message}"));
+        Eq(C("{\"a\": [1, 2.5e-3, -0, true, null, \"\\u00e9\\n\"], \"b\": {}}"), "", "valid JSON has no problem");
+        Eq(C("{\"a\": 1,}"), "7:Trailing comma", "trailing comma");
+        Eq(C("{\"a\": 1 \"b\": 2}"), "8:Missing ','", "missing comma");
+        Eq(C("{a: 'x', \"a\": 1}"), "1:Keys need double quotes | 4:Strings need double quotes | 9:Duplicate key \"a\"", "quotes and duplicates");
+        Eq(C("[01, NaN, True, .5]"), "1:Not a valid number: 01 | 5:NaN is not allowed in JSON | 10:Write true in lower case | 16:Text without quotes: .5", "bad literals");
+        Eq(C("{\"a\": [1, 2}"), "11:'}' does not match '[' on line 1 | 0:'{' is never closed", "mismatched brackets");
+        Eq(C("// c\n{\"a\": \"x\\q\"}"), "0:Comments are not allowed in JSON | 13:Unknown escape \\q", "comment and escape");
+        Eq(C("{\"a\": \"x\n}"), "6:String never closed on its line", "unclosed string");
+        Eq(C(""), "0:Empty: JSON needs a value", "empty");
+        Eq(C("1 2"), "2:Text after the end of the JSON value", "two values");
+        Eq(JsonTool.Check(new string('[', 5000)).Any(i => i.Message.StartsWith("Nested too deep")), true, "deep nesting stops instead of crashing");
+    }
+
+    static void LanguageTable()
+    {
+        Eq(Languages.All.GroupBy(l => l.Name).Where(g => g.Count() > 1).Select(g => g.Key).FirstOrDefault(), null, "language names are unique");
+        Eq(Languages.All.Where(l => !Languages.HasStyles(l.Lexer)).Select(l => l.Name).FirstOrDefault(), null, "every language has colors");
+        var files = Languages.All.SelectMany(l => l.Files.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(f => (f: f.ToLowerInvariant(), l.Name)));
+        Eq(files.GroupBy(x => x.f).Where(g => g.Count() > 1).Select(g => g.Key + ": " + string.Join(", ", g.Select(x => x.Name))).FirstOrDefault(), null, "each extension has one language");
+        string? D(string name, string text = "") => Languages.Detect(name, Encoding.UTF8.GetBytes(text))?.Name;
+        Eq(D(@"C:\x\data.JSON"), "JSON", "detect by extension, any case");
+        Eq(D("CMakeLists.txt"), "CMake", "detect by file name");
+        Eq(D("settings.json.bak"), "JSON", "detect from the inner extension");
+        Eq(D("run", "#!/usr/bin/env python3\nprint()"), "Python", "detect from #!");
+        Eq(D("deploy", "#!/bin/bash\n"), "Shell", "detect shell");
+        Eq(D("page", "\uFEFF<?xml version=\"1.0\"?>"), "XML", "detect XML");
+        Eq(D("notes.txt", "{\"a\":1}"), null, "plain text stays plain");
+    }
+
     static void Do(string id) => Trace(W.Commands.FirstOrDefault(c => c.Id == id) ?? throw new Exception("no command " + id)).Run();
     static Command Trace(Command c) { if (_trace) Console.WriteLine(c.Id); return c; }
     static void Set(string text, int from = 0, int? to = null)
@@ -349,6 +394,7 @@ static class Program
         Do("View/Show hidden lines");
         Eq(E.Send(SCI_GETLINEVISIBLE, 1), 1, "show hidden lines");
 
+        LanguagesInEditor(temp);
         Finding();
         FilesInEditor(temp);
         EveryViewCommand();
@@ -495,6 +541,59 @@ static class Program
         W.FindInFiles(log, "*.*", null);
         for (int i = 0; i < 200 && W.FindBar.FindFilesButton.Tag != null; i++) { Thread.Sleep(10); Pump(); }
         True(W.FindBar.Message.Text.StartsWith("2 found, 3 files searched, 1 binary"), "find in files: " + W.FindBar.Message.Text);
+    }
+
+    static void LanguagesInEditor(string temp)
+    {
+        var path = Path.Combine(temp, "data.json");
+        File.WriteAllText(path, "{\r\n  \"a\": \"x\",\r\n  \"b\": [\r\n    1\r\n  ]\r\n}\r\n");
+        True(W.Open(path), "open JSON");
+        Eq(W.Doc!.Language?.Name, "JSON", "JSON file gets the JSON language");
+        E.Send(SCI_COLOURISE, 0, -1);
+        Eq((E.Send(SCI_GETSTYLEAT, 5), E.Send(SCI_GETSTYLEAT, 10), E.Send(SCI_GETSTYLEAT, 30)), (4, 2, 1), "lexer colors key, string, number");
+        True((E.Send(SCI_GETFOLDLEVEL, 0) & SC_FOLDLEVELHEADERFLAG) != 0, "braces fold");
+        E.Send(SCI_GOTOPOS, 30);
+        Do("View/Folding/Fold all");
+        Eq((E.Send(SCI_GETLINEVISIBLE, 1), E.CaretLine), (0, 0), "fold all hides the block and brings the caret out");
+        Do("View/Folding/Unfold all");
+        Eq(E.Send(SCI_GETLINEVISIBLE, 1), 1, "unfold all");
+        Do("View/Folding/Fold level/Level 2");
+        Eq((E.Send(SCI_GETLINEVISIBLE, 1), E.Send(SCI_GETLINEVISIBLE, 4)), (1, 0), "fold level 2 only");
+        Do("View/Folding/Unfold level/Level 2");
+        Eq(E.Send(SCI_GETLINEVISIBLE, 4), 1, "unfold level 2");
+        // Lines hidden by hand stay hidden when folds open.
+        E.Send(SCI_SETSEL, E.LineStart(1), E.LineEnd(1));
+        Do("View/Hide lines");
+        Do("View/Folding/Unfold all");
+        Eq(E.Send(SCI_GETLINEVISIBLE, 1), 0, "unfold all keeps hidden lines hidden");
+        Do("View/Show hidden lines");
+
+        Do("Language/P/Python");
+        Eq((W.Doc.Language?.Name, W.Doc.LanguageChosen), ("Python", true), "language picked in the menu");
+        Do("Language/Normal text");
+        E.Send(SCI_COLOURISE, 0, -1);
+        Eq((W.Doc.Language, E.Send(SCI_GETSTYLEAT, 10)), ((Language?)null, 0), "normal text has no colors");
+        Eq(E.Send(SCI_GETMARGINWIDTHN, 3), 0, "and no fold margin");
+        Do("File/Close");
+
+        Do("File/New");
+        Set("{\"a\":[1,2],\"b\":{}}");
+        Do("Tools/JSON/Format");
+        Eq(Doc, "{\r\n\t\"a\": [\r\n\t\t1,\r\n\t\t2\r\n\t],\r\n\t\"b\": {}\r\n}", "format JSON with the document's line ends and tabs");
+        Eq(W.Doc.Language?.Name, "JSON", "formatted plain text gets JSON colors");
+        Do("Tools/JSON/Compact");
+        Eq(Doc, "{\"a\":[1,2],\"b\":{}}", "compact JSON");
+        Do("Edit/Undo");
+        Do("Edit/Undo");
+        Eq(Doc, "{\"a\":[1,2],\"b\":{}}", "each JSON rewrite is one undo step");
+        Set("x [1, 2] y", 2, 8);
+        Do("Tools/JSON/Format");
+        Eq(Doc, "x [\r\n\t1,\r\n\t2\r\n] y", "format the selection only");
+        Set("{\"a\": 1,}");
+        Do("Tools/JSON/Check");
+        Eq((E.SelStart, E.SelEnd), (7, 8), "check selects the first problem");
+        E.Send(SCI_SETSAVEPOINT); // closing must not ask to save
+        Do("File/Close");
     }
 
     /// <summary>Commands that only change the view: they must at least run twice without an error.</summary>
